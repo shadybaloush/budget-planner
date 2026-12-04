@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a73e8" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Budget PKR" />
+  <title>Monthly Budget & Surplus Planner</title>
+
+  <!-- Dynamic Web App Manifest for Full-Screen Standalone Android PWA -->
+  <link id="pwa-manifest" rel="manifest" href="" />
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            gblue: '#1a73e8',
+            ggreen: '#0f9d58',
+            gyellow: '#f4b400',
+            gred: '#d93025',
+            surface: '#f8f9fa',
+            card: '#ffffff',
+            borderline: '#e8eaed',
+            ink: '#202124',
+            subink: '#5f6368',
+          },
+          boxShadow: {
+            'material': '0 1px 2px 0 rgba(60,64,67,0.12), 0 1px 3px 1px rgba(60,64,67,0.08)',
+            'material-lg': '0 6px 20px 0 rgba(60,64,67,0.18)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #f1f3f4;
+      color: #202124;
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior-y: none;
+    }
+
+    /* Hide scrollbars on horizontal month pill strip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Material Design 3 Range Sliders */
+    input[type="range"].m-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #e8eaed;
+      outline: none;
+      cursor: pointer;
+      touch-action: pan-y;
+    }
+
+    input[type="range"].m-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--slider-color, #1a73e8);
+      border: 3px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    input[type="range"].m-slider:active::-webkit-slider-thumb {
+      transform: scale(1.18);
+      box-shadow: 0 0 0 8px rgba(26, 115, 232, 0.14);
+    }
+
+    input[type="range"].m-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--slider-color, #1a73e8);
+      border: 3px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    .tab-panel {
+      animation: fadeSlide 0.16s ease-out;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .pb-safe {
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+    .bottom-nav-safe {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .pt-safe {
+      padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center">
+
+  <!-- Mobile App Shell -->
+  <div class="w-full max-w-lg min-h-screen bg-[#f8f9fa] flex flex-col relative shadow-sm">
+
+    <!-- Top App Bar + Month Selector Strip -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-borderline">
+      <!-- Title & Install Full-Screen App Button -->
+      <div class="px-4 pt-safe pb-2 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gblue text-white flex items-center justify-center font-bold text-base shadow-sm shrink-0">
+            ₨
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-[15px] font-semibold text-ink leading-tight truncate">Monthly Budget Planner</h1>
+            <p class="text-[11px] text-subink truncate" id="header-active-subtitle">December 2026 • Independent Month</p>
+          </div>
+        </div>
+
+        <button
+          id="header-install-btn"
+          onclick="openInstallModal()"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gblue text-white text-xs font-semibold shadow-sm hover:bg-blue-700 active:scale-95 transition shrink-0"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span id="header-install-label">Install App</span>
+        </button>
+      </div>
+
+      <!-- Horizontal Scrollable Month Selector Bar -->
+      <div class="px-4 pb-2.5 pt-1 flex items-center gap-2 overflow-x-auto no-scrollbar" id="month-pills-bar">
+        <!-- Month pills dynamically rendered here -->
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 px-4 pt-3 pb-safe space-y-4">
+
+      <!-- ACTIVE MONTH HERO SUMMARY CARD -->
+      <section class="bg-white rounded-2xl border border-borderline shadow-material p-4 space-y-3.5">
+        <!-- Month Header & Income Input -->
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-borderline">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="card-month-badge" class="text-xs font-bold text-gblue bg-gblue/10 px-2.5 py-1 rounded-lg">Dec 2026</span>
+            <span class="text-xs font-medium text-subink truncate">Income</span>
+          </div>
+          <div class="flex items-center bg-[#f1f3f4] focus-within:bg-white focus-within:ring-2 focus-within:ring-gblue rounded-xl px-3 py-1.5 transition shrink-0">
+            <span class="text-xs font-semibold text-subink mr-1.5">PKR</span>
+            <input
+              id="income-input"
+              type="number"
+              inputmode="numeric"
+              min="0"
+              step="500"
+              value="380000"
+              class="w-28 text-right bg-transparent text-sm font-bold text-ink focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- Surplus & Rate Cards -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-[#f8f9fa] rounded-xl p-3 border border-borderline/70">
+            <div class="text-[11px] font-medium text-subink">Available Surplus</div>
+            <div id="hero-surplus" class="text-lg sm:text-xl font-bold text-ggreen mt-0.5 tracking-tight">PKR 179,700</div>
+            <div id="hero-expenses-sub" class="text-[11px] text-subink mt-0.5">Expenses: PKR 200,300</div>
+          </div>
+
+          <div class="bg-[#f8f9fa] rounded-xl p-3 border border-borderline/70">
+            <div class="text-[11px] font-medium text-subink">Savings & Invest Rate</div>
+            <div id="hero-rate" class="text-lg sm:text-xl font-bold text-gblue mt-0.5 tracking-tight">47.3%</div>
+            <div id="hero-allocated-sub" class="text-[11px] text-subink mt-0.5">Allocated: PKR 155,000</div>
+          </div>
+        </div>
+
+        <!-- Multi-Color Proportional Bar -->
+        <div class="space-y-2 pt-0.5">
+          <div class="flex items-center justify-between text-[11px] font-medium text-subink">
+            <span>Month Breakdown</span>
+            <span id="unallocated-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-ggreen/10 text-ggreen">
+              Unallocated: PKR 24,700
+            </span>
+          </div>
+
+          <div id="stacked-bar-container" class="w-full h-3.5 bg-[#e8eaed] rounded-full overflow-hidden flex gap-[1.5px]"></div>
+
+          <div id="stacked-legend-container" class="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-subink pt-0.5"></div>
+        </div>
+      </section>
+
+      <!-- TAB 1: BUDGET (EXPENSES WITH ADD/REMOVE ITEM & ADD CATEGORY) -->
+      <div id="tab-budget" class="tab-panel space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-subink">Expenses (<span id="budget-tab-month-name">Dec 2026</span>)</h2>
+          <button
+            onclick="openAddCategoryModal()"
+            class="flex items-center gap-1 text-xs font-semibold text-gblue bg-gblue/10 px-2.5 py-1 rounded-full active:scale-95 transition"
+          >
+            <span>+ Add Category</span>
+          </button>
+        </div>
+
+        <!-- Expense Categories Container -->
+        <div id="expense-categories-container" class="space-y-3"></div>
+      </div>
+
+      <!-- TAB 2: SAVINGS POOL & INVESTMENTS (WITH ADD/REMOVE BARS) -->
+      <div id="tab-invest" class="tab-panel hidden space-y-3">
+        <!-- Auto-Split & Surplus Card -->
+        <div class="bg-white rounded-2xl border border-borderline shadow-material p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-ink">Savings Pool & Investments</h2>
+              <p class="text-xs text-subink mt-0.5">
+                Allocate <strong id="invest-available-surplus" class="text-ink">PKR 179,700</strong> surplus for <strong id="invest-month-label" class="text-ink">Dec 2026</strong>.
+              </p>
+            </div>
+            <button
+              onclick="openAddAllocationModal()"
+              class="shrink-0 px-2.5 py-1.5 rounded-full bg-gblue/10 text-gblue text-xs font-semibold active:scale-95 transition"
+            >
+              + Add Bar
+            </button>
+          </div>
+
+          <button
+            onclick="autoSplitSurplus()"
+            class="w-full py-2.5 px-4 rounded-xl bg-gblue text-white text-xs font-semibold shadow-sm hover:bg-blue-700 active:scale-[0.99] transition flex items-center justify-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            <span>Auto-Split Surplus (50% Savings / 25% Gold / 25% Stocks)</span>
+          </button>
+
+          <div id="allocation-status-box" class="rounded-xl px-3 py-2 text-xs flex items-center justify-between bg-ggreen/10 text-ggreen font-medium">
+            <span id="allocation-status-text">Remaining unallocated surplus</span>
+            <span id="allocation-status-amount" class="font-bold">PKR 24,700</span>
+          </div>
+        </div>
+
+        <!-- Savings Pool Group Card -->
+        <div class="bg-white rounded-2xl border border-borderline shadow-material p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-[#10b981]"></span>
+              <h3 class="text-sm font-semibold text-ink">Savings Pool</h3>
+            </div>
+            <span id="savings-group-total" class="text-xs font-semibold text-[#10b981] bg-[#10b981]/10 px-2.5 py-0.5 rounded-full">PKR 77,500</span>
+          </div>
+          <div id="savings-bars-slot" class="space-y-4"></div>
+        </div>
+
+        <!-- Investments Group Card (Gold, Stocks & Custom Investment Bars) -->
+        <div class="bg-white rounded-2xl border border-borderline shadow-material p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-[#f4b400]"></span>
+              <h3 class="text-sm font-semibold text-ink">Investments (Gold & Stocks)</h3>
+            </div>
+            <span id="investments-group-total" class="text-xs font-semibold text-ink bg-[#f1f3f4] px-2.5 py-0.5 rounded-full">PKR 77,500</span>
+          </div>
+          <div id="investments-bars-slot" class="space-y-4"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: ALL MONTHS OVERVIEW & EXPORT -->
+      <div id="tab-overview" class="tab-panel hidden space-y-3">
+        <!-- Cumulative All-Months Summary Card -->
+        <div class="bg-white rounded-2xl border border-borderline shadow-material p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-semibold text-ink">All-Months Cumulative Overview</h2>
+              <p class="text-xs text-subink" id="cumulative-month-count">Combined across 1 tracked month</p>
+            </div>
+            <button
+              onclick="openAddMonthModal()"
+              class="px-3 py-1.5 rounded-full bg-gblue text-white text-xs font-semibold active:scale-95 transition"
+            >
+              + Add Month
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <div class="bg-[#f8f9fa] rounded-xl p-3 border border-borderline/70">
+              <div class="text-[11px] text-subink">Total Savings Pool</div>
+              <div id="cum-savings" class="text-base font-bold text-[#10b981] mt-0.5">PKR 77,500</div>
+            </div>
+            <div class="bg-[#f8f9fa] rounded-xl p-3 border border-borderline/70">
+              <div class="text-[11px] text-subink">Total Gold + Stocks</div>
+              <div id="cum-investments" class="text-base font-bold text-gblue mt-0.5">PKR 77,500</div>
+            </div>
+            <div class="bg-[#f8f9fa] rounded-xl p-3 border border-borderline/70">
+              <div class="text-[11px] text-subink">Total Gold</div>
+              <div id="cum-gold" class="text-sm font-bold text-[#d97706] mt-0.5">PKR 38,750</div>
+            </div>
+            <div class="bg-[#f8f9fa] rounded-xl p-3 border border-borderline/70">
+              <div class="text-[11px] text-subink">Total Stocks</div>
+              <div id="cum-stocks" class="text-sm font-bold text-[#4f46e5] mt-0.5">PKR 38,750</div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs pt-2 border-t border-borderline text-subink">
+            <span>Total Income: <strong id="cum-income" class="text-ink">PKR 380,000</strong></span>
+            <span>Total Expenses: <strong id="cum-expenses" class="text-ink">PKR 200,300</strong></span>
+          </div>
+        </div>
+
+        <!-- Month-by-Month Ledger List -->
+        <div class="bg-white rounded-2xl border border-borderline shadow-material p-4 space-y-3">
+          <h3 class="text-sm font-semibold text-ink">Tracked Months (Tap to Switch)</h3>
+          <div id="all-months-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Google Sheets & Backup Card -->
+        <div class="bg-white rounded-2xl border border-borderline shadow-material p-4 space-y-3">
+          <h3 class="text-sm font-semibold text-ink">Google Sheets & Device Backup</h3>
+          <p class="text-xs text-subink">Copy formatted tables straight into Google Sheets or save a backup file on your Android device.</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              onclick="copyForGoogleSheets(false)"
+              class="py-2.5 px-3 rounded-xl bg-ggreen text-white text-xs font-semibold shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-1.5"
+            >
+              <span>Copy Active Month (Sheets)</span>
+            </button>
+            <button
+              onclick="copyForGoogleSheets(true)"
+              class="py-2.5 px-3 rounded-xl bg-gblue text-white text-xs font-semibold shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-1.5"
+            >
+              <span>Copy All Months (Sheets)</span>
+            </button>
+            <button
+              onclick="downloadCSV()"
+              class="py-2.5 px-3 rounded-xl bg-[#f1f3f4] text-ink text-xs font-semibold hover:bg-gray-200 active:scale-[0.98] transition"
+            >
+              Download All Months CSV
+            </button>
+            <button
+              onclick="downloadJSONBackup()"
+              class="py-2.5 px-3 rounded-xl bg-[#f1f3f4] text-ink text-xs font-semibold hover:bg-gray-200 active:scale-[0.98] transition"
+            >
+              Download JSON Backup
+            </button>
+          </div>
+
+          <div class="pt-1 flex items-center justify-between gap-2 border-t border-borderline">
+            <label class="text-xs font-medium text-gblue cursor-pointer hover:underline">
+              Restore from JSON Backup
+              <input type="file" accept=".json,application/json" onchange="restoreJSONBackup(event)" class="hidden" />
+            </label>
+            <button onclick="openResetModal()" class="text-xs font-medium text-gred hover:underline">
+              Reset App Data
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Material Design 3 Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg bg-white/95 backdrop-blur-md border-t border-borderline z-30 bottom-nav-safe">
+      <div class="grid grid-cols-3 h-16">
+        <button onclick="switchTab('budget')" id="nav-budget" class="flex flex-col items-center justify-center gap-1 text-gblue transition">
+          <div id="pill-budget" class="px-4 py-1 rounded-full bg-gblue/12 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <span class="text-[11px] font-semibold">Budget</span>
+        </button>
+
+        <button onclick="switchTab('invest')" id="nav-invest" class="flex flex-col items-center justify-center gap-1 text-subink transition">
+          <div id="pill-invest" class="px-4 py-1 rounded-full transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+            </svg>
+          </div>
+          <span class="text-[11px] font-medium">Savings & Invest</span>
+        </button>
+
+        <button onclick="switchTab('overview')" id="nav-overview" class="flex flex-col items-center justify-center gap-1 text-subink transition">
+          <div id="pill-overview" class="px-4 py-1 rounded-full transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <span class="text-[11px] font-medium">All Months</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200 transform -translate-y-2">
+    <div class="bg-[#202124] text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-material-lg">
+      <span id="toast-message">Saved!</span>
+    </div>
+  </div>
+
+  <!-- MODAL 1: ADD MONTH -->
+  <div id="add-month-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-4 shadow-material-lg">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-ink">Add New Month</h3>
+        <button onclick="closeAddMonthModal()" class="p-1 text-subink hover:text-ink">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-subink mb-1">Month</label>
+          <select id="new-month-select" class="w-full bg-[#f1f3f4] rounded-xl px-3 py-2.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-gblue">
+            <option value="01">January</option>
+            <option value="02">February</option>
+            <option value="03">March</option>
+            <option value="04">April</option>
+            <option value="05">May</option>
+            <option value="06">June</option>
+            <option value="07">July</option>
+            <option value="08">August</option>
+            <option value="09">September</option>
+            <option value="10">October</option>
+            <option value="11">November</option>
+            <option value="12">December</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-subink mb-1">Year</label>
+          <select id="new-year-select" class="w-full bg-[#f1f3f4] rounded-xl px-3 py-2.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-gblue">
+            <option value="2026">2026</option>
+            <option value="2027" selected>2027</option>
+            <option value="2028">2028</option>
+            <option value="2029">2029</option>
+            <option value="2030">2030</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-medium text-subink">Starting Values</label>
+        <label class="flex items-start gap-2.5 p-3 rounded-xl border border-borderline bg-[#f8f9fa] cursor-pointer">
+          <input type="radio" name="month-init-mode" value="copy" checked class="mt-0.5 accent-gblue" />
+          <div>
+            <div class="text-xs font-semibold text-ink">Copy from current month (<span id="copy-source-month-name">Dec 2026</span>)</div>
+            <div class="text-[11px] text-subink">Carries over your exact income, custom items, Savings Pool, Gold & Stocks</div>
+          </div>
+        </label>
+        <label class="flex items-start gap-2.5 p-3 rounded-xl border border-borderline bg-[#f8f9fa] cursor-pointer">
+          <input type="radio" name="month-init-mode" value="template" class="mt-0.5 accent-gblue" />
+          <div>
+            <div class="text-xs font-semibold text-ink">Start with clean default template</div>
+            <div class="text-[11px] text-subink">Fresh month with standard PKR 380,000 baseline</div>
+          </div>
+        </label>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeAddMonthModal()" class="flex-1 py-2.5 rounded-xl bg-[#f1f3f4] text-ink text-xs font-semibold">Cancel</button>
+        <button onclick="confirmAddMonth()" class="flex-1 py-2.5 rounded-xl bg-gblue text-white text-xs font-semibold">Create Month</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: ADD EXPENSE ITEM -->
+  <div id="add-item-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-4 shadow-material-lg">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-ink">Add Expense Item</h3>
+        <button onclick="closeAddItemModal()" class="p-1 text-subink hover:text-ink">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-subink mb-1">Category</label>
+          <select id="item-cat-select" class="w-full bg-[#f1f3f4] rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gblue"></select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-subink mb-1">Item Name</label>
+          <input id="item-label-input" type="text" placeholder="e.g., Internet Bill, Gym, Parents Support" class="w-full bg-[#f1f3f4] rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gblue" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-subink mb-1">Amount (PKR)</label>
+            <input id="item-value-input" type="number" inputmode="numeric" placeholder="10000" class="w-full bg-[#f1f3f4] rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gblue" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-subink mb-1">Max Slider Limit</label>
+            <input id="item-max-input" type="number" inputmode="numeric" value="150000" class="w-full bg-[#f1f3f4] rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gblue" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeAddItemModal()" class="flex-1 py-2.5 rounded-xl bg-[#f1f3f4] text-ink text-xs font-semibold">Cancel</button>
+        <button onclick="confirmAddItem()" class="flex-1 py-2.5 rounded-xl bg-gblue text-white text-xs font-semibold">Add Item</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: ADD EXPENSE CATEGORY -->
+  <div id="add-cat-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-4 shadow-material-lg">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-ink">Add Expense Category</h3>
+        <button onclick="closeAddCategoryModal()" class="p-1 text-subink hover:text-ink">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-subink mb-1">Category Name</label>
+          <input id="new-cat-name" type="text" placeholder="e.g., Health & Medical, Shopping, Travel" class="w-full bg-[#f1f3f4] rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gblue" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-subink mb-1">First Item Name (Optional)</label>
+          <input id="new-cat-first-item" type="text" placeholder="e.g., Pharmacy & Checkup" class="w-full bg-[#f1f3f4] rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gblue" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-subink mb-1">First Item Amount (PKR)</label>
+          <input id="new-cat-first-val" type="number" inputmode="numeric" placeholder="5000" class="w-full bg-[#f1f3f4] rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gblue" />
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeAddCategoryModal()" class="flex-1 py-2.5 rounded-xl bg-[#f1f3f4] text-ink text-xs font-semibold">Cancel</button>
+        <button onclick="confirmAddCategory()" class="flex-1 py-2.5 rounded-xl bg-gblue text-white text-xs font-semibold">Create Category</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: ADD SAVINGS / INVESTMENT BAR -->
+  <div id="add-alloc-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-4 shadow-material-lg">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-ink">Add Savings or Investment Bar</h3>
+        <button onclick="closeAddAllocationModal()" class="p-1 text-subink hover:text-ink">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-subink mb-1">Bucket Section</label>
+          <select id="alloc-group-select" class="w-full bg-[#f1f3f4] rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gblue">
+            <option value="savings">Savings Pool (Emergency / Cash Goals)</option>
+            <option value="investments" selected>Investments (Gold, Stocks, Mutual Funds, Crypto)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-subink mb-1">Bar Name</label>
+          <input id="alloc-label-input" type="text" placeholder="e.g., Mutual Funds, Emergency Cash, Meezan ETF" class="w-full bg-[#f1f3f4] rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gblue" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-subink mb-1">Amount (PKR)</label>
+            <input id="alloc-value-input" type="number" inputmode="numeric" placeholder="15000" class="w-full bg-[#f1f3f4] rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gblue" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-subink mb-1">Max Slider Limit</label>
+            <input id="alloc-max-input" type="number" inputmode="numeric" value="250000" class="w-full bg-[#f1f3f4] rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gblue" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeAddAllocationModal()" class="flex-1 py-2.5 rounded-xl bg-[#f1f3f4] text-ink text-xs font-semibold">Cancel</button>
+        <button onclick="confirmAddAllocation()" class="flex-1 py-2.5 rounded-xl bg-gblue text-white text-xs font-semibold">Add Bar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: TRUE FULL-SCREEN ANDROID APP (NO CHROME URL BAR) GUIDE -->
+  <div id="install-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-4 shadow-material-lg max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-gblue/10 text-gblue flex items-center justify-center font-bold">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85a.637.637 0 00-.83.22l-1.88 3.24a11.43 11.43 0 00-8.94 0L5.65 5.67a.643.643 0 00-.87-.2c-.28.18-.37.54-.22.83L6.4 9.48A10.81 10.81 0 001 18h22a10.81 10.81 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/>
+            </svg>
+          </span>
+          <h3 class="text-base font-semibold text-ink">Full-Screen Android App (No URL Bar)</h3>
+        </div>
+        <button onclick="closeInstallModal()" class="p-1 text-subink hover:text-ink">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Direct 1-Tap Install Button if Chrome Prompt is Ready -->
+      <div id="native-install-btn-wrap" class="hidden p-3.5 rounded-xl bg-ggreen/10 border border-ggreen/30 space-y-2">
+        <p class="text-xs font-semibold text-ggreen">Ready for 1-Tap Full-Screen Install!</p>
+        <button onclick="triggerNativeInstall()" class="w-full py-2.5 rounded-xl bg-ggreen text-white text-xs font-semibold shadow-sm">
+          Install Standalone App Now
+        </button>
+      </div>
+
+      <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+        <div class="font-semibold">Why does opening an HTML file show a Chrome URL bar?</div>
+        <p class="text-[11px] leading-relaxed">
+          Android Chrome hides the address bar and creates a true standalone app icon <strong>only when opened from an <code>https://</code> link</strong> (never from a local <code>file://</code> download).
+        </p>
+      </div>
+
+      <ol class="space-y-2.5 text-xs text-ink bg-[#f8f9fa] p-3.5 rounded-xl border border-borderline">
+        <li class="flex items-start gap-2.5">
+          <span class="w-5 h-5 rounded-full bg-gblue text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
+          <span>Save this HTML file as <strong><code>index.html</code></strong> and drop it onto free <strong>Netlify Drop</strong> (<code>app.netlify.com/drop</code>) or <strong>GitHub Pages</strong> to get your private <code>https://</code> link.</span>
+        </li>
+        <li class="flex items-start gap-2.5">
+          <span class="w-5 h-5 rounded-full bg-gblue text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
+          <span>Open that <code>https://</code> link in <strong>Google Chrome</strong> on your Android phone.</span>
+        </li>
+        <li class="flex items-start gap-2.5">
+          <span class="w-5 h-5 rounded-full bg-gblue text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
+          <span>Tap Chrome's <strong>⋮ menu → "Install app"</strong> (or tap the green button above). It installs to your app drawer and opens <strong>100% full-screen with zero URL bar</strong>!</span>
+        </li>
+      </ol>
+
+      <button onclick="closeInstallModal()" class="w-full py-2.5 rounded-xl bg-[#f1f3f4] text-ink text-xs font-semibold">Got it</button>
+    </div>
+  </div>
+
+  <!-- MODAL 6: DELETE MONTH / RESET CONFIRMATION -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-4 shadow-material-lg">
+      <h3 id="confirm-modal-title" class="text-base font-semibold text-ink">Confirm Action</h3>
+      <p id="confirm-modal-desc" class="text-xs text-subink leading-relaxed"></p>
+      <div class="flex gap-2">
+        <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-[#f1f3f4] text-ink text-xs font-semibold">Cancel</button>
+        <button id="confirm-modal-btn" class="flex-1 py-2.5 rounded-xl bg-gred text-white text-xs font-semibold">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. STANDALONE ANDROID PWA SETUP (INLINE MANIFEST + INLINE SERVICE WORKER)
+    // =========================================================================
+    (function registerStandalonePWA() {
+      try {
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#1a73e8"/><text x="256" y="318" font-family="Arial,sans-serif" font-size="230" font-weight="bold" fill="#ffffff" text-anchor="middle">₨</text></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+        const manifest = {
+          name: 'Monthly Budget & Surplus Planner',
+          short_name: 'Budget PKR',
+          description: 'Month-wise PKR Budget, Savings Pool, Gold & Stocks Tracker',
+          start_url: window.location.href,
+          scope: './',
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#f8f9fa',
+          theme_color: '#1a73e8',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+          ]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        document.getElementById('pwa-manifest').setAttribute('href', URL.createObjectURL(manifestBlob));
+
+        // Inline Service Worker via Blob URL so Android Chrome qualifies it as an installable standalone PWA
+        if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+          const swCode = `
+            const CACHE_NAME = 'budget-pkr-v2';
+            self.addEventListener('install', (e) => self.skipWaiting());
+            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+            self.addEventListener('fetch', (e) => {
+              e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+      } catch (err) {
+        // Safe fallback in sandboxed preview environments
+      }
+    })();
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const wrap = document.getElementById('native-install-btn-wrap');
+      if (wrap) wrap.classList.remove('hidden');
+      const headerLabel = document.getElementById('header-install-label');
+      if (headerLabel) headerLabel.textContent = 'Install App';
+    });
+
+    function triggerNativeInstall() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice.then(() => {
+          deferredInstallPrompt = null;
+          closeInstallModal();
+        });
+      }
+    }
+
+    // =========================================================================
+    // 2. DATA MODEL & MONTH-WISE STATE MANAGEMENT
+    // =========================================================================
+    const STORAGE_KEY = 'pk_monthwise_budget_pwa_v2';
+    const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const PALETTE = ['#1a73e8', '#0f9d58', '#f4b400', '#9333ea', '#ec4899', '#06b6d4', '#f97316'];
+
+    function createDefaultMonthData(monthKey) {
+      return {
+        key: monthKey,
+        income: 380000,
+        categories: [
+          {
+            key: 'installments',
+            label: 'Installments & Debt',
+            color: '#1a73e8',
+            open: true,
+            fields: [
+              { key: 'bike_installment', label: 'Bike Installment', value: 50000, min: 0, max: 150000, step: 500 },
+              { key: 'phone_installment', label: 'Phone Installment', value: 50000, min: 0, max: 150000, step: 500 }
+            ]
+          },
+          {
+            key: 'utilities',
+            label: 'Utilities & Bills',
+            color: '#0f9d58',
+            open: true,
+            fields: [
+              { key: 'utilities_bills', label: 'Electricity, Gas & Internet', value: 300, min: 0, max: 100000, step: 100 }
+            ]
+          },
+          {
+            key: 'living_essentials',
+            label: 'Food & Daily Living',
+            color: '#f4b400',
+            open: true,
+            fields: [
+              { key: 'groceries_dining', label: 'Groceries & Food', value: 55000, min: 0, max: 200000, step: 500 },
+              { key: 'fuel_transport', label: 'Fuel & Commute', value: 20000, min: 0, max: 80000, step: 500 },
+              { key: 'personal_family', label: 'Family & Personal', value: 25000, min: 0, max: 150000, step: 500 }
+            ]
+          }
+        ],
+        allocations: [
+          { key: 'savings_pool', group: 'savings', label: 'Savings Pool', color: '#10b981', value: 77500, min: 0, max: 300000, step: 250 },
+          { key: 'gold_bar', group: 'investments', label: 'Gold', color: '#eab308', value: 38750, min: 0, max: 250000, step: 250 },
+          { key: 'stock_bar', group: 'investments', label: 'Stocks', color: '#6366f1', value: 38750, min: 0, max: 250000, step: 250 }
+        ]
+      };
+    }
+
+    function loadAppState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.months && Object.keys(parsed.months).length > 0) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+
+      return {
+        activeMonthKey: '2026-12',
+        months: {
+          '2026-12': createDefaultMonthData('2026-12')
+        }
+      };
+    }
+
+    let appState = loadAppState();
+
+    function saveAppState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+    }
+
+    function getActiveMonth() {
+      if (!appState.months[appState.activeMonthKey]) {
+        const keys = Object.keys(appState.months).sort();
+        appState.activeMonthKey = keys[0];
+      }
+      return appState.months[appState.activeMonthKey];
+    }
+
+    function formatMonthLabel(monthKey, full = false) {
+      const [year, mm] = monthKey.split('-');
+      const idx = Math.max(0, Math.min(11, parseInt(mm, 10) - 1));
+      return `${full ? MONTH_FULL[idx] : MONTH_SHORT[idx]} ${year}`;
+    }
+
+    function formatPKR(amount) {
+      const num = Math.round(Number(amount) || 0);
+      return 'PKR ' + num.toLocaleString('en-US');
+    }
+
+    function computeMonthMetrics(monthData) {
+      const income = Math.max(0, Number(monthData.income) || 0);
+      let totalExpenses = 0;
+      const categoryTotals = [];
+
+      monthData.categories.forEach((cat) => {
+        const sum = cat.fields.reduce((acc, f) => acc + (Number(f.value) || 0), 0);
+        totalExpenses += sum;
+        categoryTotals.push({ key: cat.key, label: cat.label, color: cat.color, amount: sum });
+      });
+
+      const surplus = income - totalExpenses;
+      let totalSavings = 0;
+      let totalInvestments = 0;
+      let goldTotal = 0;
+      let stocksTotal = 0;
+
+      monthData.allocations.forEach((a) => {
+        const val = Number(a.value) || 0;
+        if (a.group === 'savings') totalSavings += val;
+        else totalInvestments += val;
+        if (a.key === 'gold_bar') goldTotal += val;
+        if (a.key === 'stock_bar') stocksTotal += val;
+      });
+
+      const totalAllocated = totalSavings + totalInvestments;
+      const unallocated = surplus - totalAllocated;
+      const savingsRate = income > 0 ? (surplus / income) * 100 : 0;
+
+      return {
+        income,
+        totalExpenses,
+        categoryTotals,
+        surplus,
+        totalSavings,
+        totalInvestments,
+        goldTotal,
+        stocksTotal,
+        totalAllocated,
+        unallocated,
+        savingsRate
+      };
+    }
+
+    // =========================================================================
+    // 3. UI RENDERING
+    // =========================================================================
+    function renderAll() {
+      const active = getActiveMonth();
+      const shortLabel = formatMonthLabel(active.key, false);
+      const fullLabel = formatMonthLabel(active.key, true);
+
+      document.getElementById('header-active-subtitle').textContent = `${fullLabel} • Independent Month`;
+      document.getElementById('card-month-badge').textContent = shortLabel;
+      document.getElementById('budget-tab-month-name').textContent = shortLabel;
+      document.getElementById('invest-month-label').textContent = shortLabel;
+      document.getElementById('income-input').value = active.income;
+
+      renderMonthPills();
+      renderExpenseCategories();
+      renderAllocationBars();
+      updateHeroSummary();
+      renderAllMonthsOverview();
+    }
+
+    function renderMonthPills() {
+      const bar = document.getElementById('month-pills-bar');
+      const keys = Object.keys(appState.months).sort();
+
+      const pillsHTML = keys.map((k) => {
+        const isActive = k === appState.activeMonthKey;
+        return `
+          <button
+            onclick="selectMonth('${k}')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition shrink-0 ${
+              isActive
+                ? 'bg-gblue text-white shadow-sm'
+                : 'bg-[#f1f3f4] text-subink hover:bg-gray-200'
+            }"
+          >
+            ${formatMonthLabel(k, false)}
+          </button>
+        `;
+      }).join('');
+
+      const addBtnHTML = `
+        <button
+          onclick="openAddMonthModal()"
+          class="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-gblue/10 text-gblue hover:bg-gblue/20 active:scale-95 transition shrink-0 flex items-center gap-1"
+        >
+          <span>+ Add Month</span>
+        </button>
+      `;
+
+      bar.innerHTML = pillsHTML + addBtnHTML;
+    }
+
+    function updateHeroSummary() {
+      const active = getActiveMonth();
+      const m = computeMonthMetrics(active);
+
+      const surplusEl = document.getElementById('hero-surplus');
+      surplusEl.textContent = formatPKR(m.surplus);
+      surplusEl.className = `text-lg sm:text-xl font-bold mt-0.5 tracking-tight ${m.surplus >= 0 ? 'text-ggreen' : 'text-gred'}`;
+
+      document.getElementById('hero-expenses-sub').textContent = `Expenses: ${formatPKR(m.totalExpenses)}`;
+      document.getElementById('hero-rate').textContent = `${m.savingsRate.toFixed(1)}%`;
+      document.getElementById('hero-allocated-sub').textContent = `Allocated: ${formatPKR(m.totalAllocated)}`;
+
+      // Invest tab summary updates
+      document.getElementById('invest-available-surplus').textContent = formatPKR(m.surplus);
+      document.getElementById('savings-group-total').textContent = formatPKR(m.totalSavings);
+      document.getElementById('investments-group-total').textContent = formatPKR(m.totalInvestments);
+
+      // Unallocated status pill & banner
+      const badge = document.getElementById('unallocated-badge');
+      const statusBox = document.getElementById('allocation-status-box');
+      const statusText = document.getElementById('allocation-status-text');
+      const statusAmt = document.getElementById('allocation-status-amount');
+
+      if (m.unallocated > 0) {
+        badge.textContent = `Unallocated: ${formatPKR(m.unallocated)}`;
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-ggreen/10 text-ggreen';
+        statusBox.className = 'rounded-xl px-3 py-2 text-xs flex items-center justify-between bg-ggreen/10 text-ggreen font-medium';
+        statusText.textContent = 'Remaining unallocated surplus';
+        statusAmt.textContent = formatPKR(m.unallocated);
+      } else if (m.unallocated === 0) {
+        badge.textContent = '100% Allocated';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gblue/10 text-gblue';
+        statusBox.className = 'rounded-xl px-3 py-2 text-xs flex items-center justify-between bg-gblue/10 text-gblue font-medium';
+        statusText.textContent = '100% of surplus allocated';
+        statusAmt.textContent = 'PKR 0 left';
+      } else {
+        badge.textContent = `Over by ${formatPKR(Math.abs(m.unallocated))}`;
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gred/10 text-gred';
+        statusBox.className = 'rounded-xl px-3 py-2 text-xs flex items-center justify-between bg-gred/10 text-gred font-medium';
+        statusText.textContent = 'Over-allocated beyond surplus by';
+        statusAmt.textContent = formatPKR(Math.abs(m.unallocated));
+      }
+
+      // Dynamic Stacked Bar & Legend
+      const denom = Math.max(m.income, m.totalExpenses + m.totalAllocated, 1);
+      const segments = [];
+
+      m.categoryTotals.forEach((c) => {
+        if (c.amount > 0) segments.push({ label: c.label, color: c.color, amount: c.amount });
+      });
+      active.allocations.forEach((a) => {
+        if (a.value > 0) segments.push({ label: a.label, color: a.color, amount: a.value });
+      });
+      if (m.unallocated > 0) {
+        segments.push({ label: 'Unallocated', color: '#cbd5e1', amount: m.unallocated });
+      }
+
+      const barEl = document.getElementById('stacked-bar-container');
+      const legendEl = document.getElementById('stacked-legend-container');
+
+      barEl.innerHTML = segments.map((s) => {
+        const w = Math.max(0.5, (s.amount / denom) * 100).toFixed(2);
+        return `<div style="width:${w}%; background-color:${s.color};" class="h-full transition-all duration-150" title="${s.label}: ${formatPKR(s.amount)}"></div>`;
+      }).join('');
+
+      legendEl.innerHTML = segments.filter((s) => s.label !== 'Unallocated').map((s) => `
+        <span class="flex items-center gap-1">
+          <i class="w-2 h-2 rounded-full inline-block" style="background-color:${s.color};"></i>
+          ${s.label}
+        </span>
+      `).join('');
+
+      // Update category header subtotals
+      active.categories.forEach((cat) => {
+        const subEl = document.getElementById(`cat-total-${cat.key}`);
+        if (subEl) {
+          const sum = cat.fields.reduce((acc, f) => acc + (Number(f.value) || 0), 0);
+          subEl.textContent = formatPKR(sum);
+        }
+      });
+    }
+
+    function buildSliderHTML({ id, label, value, min, max, step, color, onInputFn, onDeleteFn }) {
+      const safeMax = Math.max(max, value, 1000);
+      return `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-xs sm:text-[13px] font-medium text-ink truncate">${label}</span>
+              <button
+                type="button"
+                onclick="${onDeleteFn}"
+                class="text-subink hover:text-gred p-1 rounded-lg hover:bg-gred/10 transition shrink-0"
+                title="Delete ${label}"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+            <div class="flex items-center bg-[#f1f3f4] focus-within:bg-white focus-within:ring-2 focus-within:ring-gblue rounded-lg px-2.5 py-1 shrink-0">
+              <span class="text-[11px] font-medium text-subink mr-1">PKR</span>
+              <input
+                id="num-${id}"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="${step}"
+                value="${value}"
+                oninput="${onInputFn}(this.value, 'num')"
+                class="w-20 text-right bg-transparent text-xs sm:text-[13px] font-semibold text-ink focus:outline-none"
+              />
+            </div>
+          </div>
+          <input
+            id="rng-${id}"
+            type="range"
+            min="${min}"
+            max="${safeMax}"
+            step="${step}"
+            value="${value}"
+            style="--slider-color: ${color};"
+            oninput="${onInputFn}(this.value, 'rng')"
+            class="m-slider"
+          />
+        </div>
+      `;
+    }
+
+    function renderExpenseCategories() {
+      const active = getActiveMonth();
+      const container = document.getElementById('expense-categories-container');
+
+      container.innerHTML = active.categories.map((cat) => {
+        const catTotal = cat.fields.reduce((sum, f) => sum + (Number(f.value) || 0), 0);
+        const fieldsHTML = cat.fields.length > 0
+          ? cat.fields.map((field) => buildSliderHTML({
+              id: `${cat.key}-${field.key}`,
+              label: field.label,
+              value: field.value,
+              min: field.min,
+              max: field.max,
+              step: field.step,
+              color: cat.color,
+              onInputFn: `handleExpenseChange.bind(null, '${cat.key}', '${field.key}')`,
+              onDeleteFn: `deleteExpenseItem('${cat.key}', '${field.key}')`
+            })).join('')
+          : `<p class="text-xs text-subink italic">No items in this category yet.</p>`;
+
+        return `
+          <div class="bg-white rounded-2xl border border-borderline shadow-material overflow-hidden">
+            <div class="px-4 py-3.5 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onclick="toggleCategory('${cat.key}')"
+                class="flex items-center gap-2.5 text-left min-w-0 flex-1"
+              >
+                <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${cat.color};"></span>
+                <span class="text-sm font-semibold text-ink truncate">${cat.label}</span>
+              </button>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="cat-total-${cat.key}" class="text-xs font-semibold text-ink bg-[#f1f3f4] px-2.5 py-1 rounded-full">${formatPKR(catTotal)}</span>
+                <button
+                  type="button"
+                  onclick="toggleCategory('${cat.key}')"
+                  class="p-1 text-subink"
+                >
+                  <svg class="w-4 h-4 transition-transform duration-200 ${cat.open ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="${cat.open ? 'block' : 'hidden'} px-4 pb-4 pt-2 space-y-4 border-t border-borderline/60">
+              ${fieldsHTML}
+              <div class="pt-1 flex items-center justify-between border-t border-borderline/50">
+                <button
+                  type="button"
+                  onclick="openAddItemModal('${cat.key}')"
+                  class="text-xs font-semibold text-gblue hover:underline flex items-center gap-1 py-1"
+                >
+                  <span>+ Add Item to ${cat.label}</span>
+                </button>
+                ${active.categories.length > 1 ? `
+                  <button
+                    type="button"
+                    onclick="deleteCategory('${cat.key}')"
+                    class="text-[11px] font-medium text-subink hover:text-gred py-1"
+                  >
+                    Remove Category
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAllocationBars() {
+      const active = getActiveMonth();
+      const savingsBars = active.allocations.filter((a) => a.group === 'savings');
+      const investBars = active.allocations.filter((a) => a.group !== 'savings');
+
+      const renderGroup = (list) => {
+        if (list.length === 0) {
+          return `<p class="text-xs text-subink italic">No bars here yet. Tap <strong>+ Add Bar</strong> above to add one.</p>`;
+        }
+        return list.map((bar) => buildSliderHTML({
+          id: `alloc-${bar.key}`,
+          label: bar.label,
+          value: bar.value,
+          min: bar.min,
+          max: bar.max,
+          step: bar.step,
+          color: bar.color,
+          onInputFn: `handleAllocationChange.bind(null, '${bar.key}')`,
+          onDeleteFn: `deleteAllocationBar('${bar.key}')`
+        })).join('');
+      };
+
+      document.getElementById('savings-bars-slot').innerHTML = renderGroup(savingsBars);
+      document.getElementById('investments-bars-slot').innerHTML = renderGroup(investBars);
+    }
+
+    function renderAllMonthsOverview() {
+      const keys = Object.keys(appState.months).sort();
+      let cumIncome = 0;
+      let cumExpenses = 0;
+      let cumSavings = 0;
+      let cumInvestments = 0;
+      let cumGold = 0;
+      let cumStocks = 0;
+
+      const listHTML = keys.map((k) => {
+        const mData = appState.months[k];
+        const m = computeMonthMetrics(mData);
+        cumIncome += m.income;
+        cumExpenses += m.totalExpenses;
+        cumSavings += m.totalSavings;
+        cumInvestments += m.totalInvestments;
+        cumGold += m.goldTotal;
+        cumStocks += m.stocksTotal;
+
+        const isCurrent = k === appState.activeMonthKey;
+
+        return `
+          <div class="p-3.5 rounded-xl border ${isCurrent ? 'border-gblue bg-gblue/[0.03]' : 'border-borderline bg-[#f8f9fa]'} space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <button onclick="selectMonth('${k}'); switchTab('budget');" class="flex items-center gap-2 text-left">
+                <span class="text-sm font-bold text-ink">${formatMonthLabel(k, true)}</span>
+                ${isCurrent ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gblue text-white">Active</span>' : ''}
+              </button>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-ggreen">Surplus: ${formatPKR(m.surplus)}</span>
+                ${keys.length > 1 ? `
+                  <button onclick="promptDeleteMonth('${k}')" class="p-1 text-subink hover:text-gred" title="Delete month">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+              <div class="bg-white px-2.5 py-1.5 rounded-lg border border-borderline/60">
+                <div class="text-subink">Savings Pool</div>
+                <div class="font-semibold text-ink">${formatPKR(m.totalSavings)}</div>
+              </div>
+              <div class="bg-white px-2.5 py-1.5 rounded-lg border border-borderline/60">
+                <div class="text-subink">Gold</div>
+                <div class="font-semibold text-ink">${formatPKR(m.goldTotal)}</div>
+              </div>
+              <div class="bg-white px-2.5 py-1.5 rounded-lg border border-borderline/60">
+                <div class="text-subink">Stocks</div>
+                <div class="font-semibold text-ink">${formatPKR(m.stocksTotal)}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('all-months-list').innerHTML = listHTML;
+      document.getElementById('cumulative-month-count').textContent = `Combined across ${keys.length} tracked month${keys.length > 1 ? 's' : ''}`;
+      document.getElementById('cum-savings').textContent = formatPKR(cumSavings);
+      document.getElementById('cum-investments').textContent = formatPKR(cumInvestments);
+      document.getElementById('cum-gold').textContent = formatPKR(cumGold);
+      document.getElementById('cum-stocks').textContent = formatPKR(cumStocks);
+      document.getElementById('cum-income').textContent = formatPKR(cumIncome);
+      document.getElementById('cum-expenses').textContent = formatPKR(cumExpenses);
+    }
+
+    // =========================================================================
+    // 4. INTERACTIONS: MONTHS, SLIDERS, ADD/REMOVE ITEMS & BARS
+    // =========================================================================
+    function selectMonth(monthKey) {
+      if (!appState.months[monthKey]) return;
+      appState.activeMonthKey = monthKey;
+      saveAppState();
+      renderAll();
+    }
+
+    document.getElementById('income-input').addEventListener('input', (e) => {
+      const active = getActiveMonth();
+      active.income = Math.max(0, Number(e.target.value) || 0);
+      saveAppState();
+      updateHeroSummary();
+      renderAllMonthsOverview();
+    });
+
+    function handleExpenseChange(catKey, fieldKey, rawVal, source) {
+      const active = getActiveMonth();
+      const val = Math.max(0, Number(rawVal) || 0);
+      const cat = active.categories.find((c) => c.key === catKey);
+      if (!cat) return;
+      const field = cat.fields.find((f) => f.key === fieldKey);
+      if (!field) return;
+
+      field.value = val;
+      const id = `${catKey}-${fieldKey}`;
+      const numEl = document.getElementById(`num-${id}`);
+      const rngEl = document.getElementById(`rng-${id}`);
+
+      if (source === 'rng' && numEl) numEl.value = val;
+      if (source === 'num' && rngEl) {
+        if (val > Number(rngEl.max)) rngEl.max = val;
+        rngEl.value = val;
+      }
+
+      saveAppState();
+      updateHeroSummary();
+      renderAllMonthsOverview();
+    }
+
+    function handleAllocationChange(allocKey, rawVal, source) {
+      const active = getActiveMonth();
+      const val = Math.max(0, Number(rawVal) || 0);
+      const bar = active.allocations.find((a) => a.key === allocKey);
+      if (!bar) return;
+
+      bar.value = val;
+      const id = `alloc-${allocKey}`;
+      const numEl = document.getElementById(`num-${id}`);
+      const rngEl = document.getElementById(`rng-${id}`);
+
+      if (source === 'rng' && numEl) numEl.value = val;
+      if (source === 'num' && rngEl) {
+        if (val > Number(rngEl.max)) rngEl.max = val;
+        rngEl.value = val;
+      }
+
+      saveAppState();
+      updateHeroSummary();
+      renderAllMonthsOverview();
+    }
+
+    function toggleCategory(catKey) {
+      const active = getActiveMonth();
+      const cat = active.categories.find((c) => c.key === catKey);
+      if (cat) {
+        cat.open = !cat.open;
+        saveAppState();
+        renderExpenseCategories();
+      }
+    }
+
+    function autoSplitSurplus() {
+      const active = getActiveMonth();
+      const m = computeMonthMetrics(active);
+      const distributable = Math.max(0, m.surplus);
+
+      const savingsBar = active.allocations.find((a) => a.key === 'savings_pool') || active.allocations.find((a) => a.group === 'savings');
+      const goldBar = active.allocations.find((a) => a.key === 'gold_bar');
+      const stockBar = active.allocations.find((a) => a.key === 'stock_bar');
+
+      const savingsAmt = Math.round(distributable * 0.5);
+      const goldAmt = Math.round(distributable * 0.25);
+      const stockAmt = distributable - savingsAmt - goldAmt;
+
+      // Reset other custom bars to 0 on clean 50/25/25 split or distribute proportionally
+      active.allocations.forEach((a) => (a.value = 0));
+      if (savingsBar) savingsBar.value = savingsAmt;
+      if (goldBar) goldBar.value = goldAmt;
+      if (stockBar) stockBar.value = stockAmt;
+
+      saveAppState();
+      renderAllocationBars();
+      updateHeroSummary();
+      renderAllMonthsOverview();
+      showToast('Split surplus: 50% Savings, 25% Gold, 25% Stocks');
+    }
+
+    // Add / Remove Expense Items & Categories
+    function openAddItemModal(preselectedCatKey) {
+      const active = getActiveMonth();
+      const select = document.getElementById('item-cat-select');
+      select.innerHTML = active.categories.map((c) =>
+        `<option value="${c.key}" ${c.key === preselectedCatKey ? 'selected' : ''}>${c.label}</option>`
+      ).join('');
+
+      document.getElementById('item-label-input').value = '';
+      document.getElementById('item-value-input').value = '';
+      document.getElementById('item-max-input').value = '150000';
+      document.getElementById('add-item-modal').classList.remove('hidden');
+    }
+
+    function closeAddItemModal() {
+      document.getElementById('add-item-modal').classList.add('hidden');
+    }
+
+    function confirmAddItem() {
+      const active = getActiveMonth();
+      const catKey = document.getElementById('item-cat-select').value;
+      const label = document.getElementById('item-label-input').value.trim();
+      const val = Math.max(0, Number(document.getElementById('item-value-input').value) || 0);
+      const maxVal = Math.max(1000, Number(document.getElementById('item-max-input').value) || 150000, val * 2);
+
+      if (!label) {
+        showToast('Enter an item name');
+        return;
+      }
+
+      const cat = active.categories.find((c) => c.key === catKey);
+      if (cat) {
+        cat.open = true;
+        cat.fields.push({
+          key: 'item_' + Date.now(),
+          label,
+          value: val,
+          min: 0,
+          max: maxVal,
+          step: 250
+        });
+        saveAppState();
+        renderAll();
+        closeAddItemModal();
+        showToast(`Added "${label}"`);
+      }
+    }
+
+    function deleteExpenseItem(catKey, fieldKey) {
+      const active = getActiveMonth();
+      const cat = active.categories.find((c) => c.key === catKey);
+      if (!cat) return;
+      cat.fields = cat.fields.filter((f) => f.key !== fieldKey);
+      saveAppState();
+      renderAll();
+      showToast('Removed expense item');
+    }
+
+    function openAddCategoryModal() {
+      document.getElementById('new-cat-name').value = '';
+      document.getElementById('new-cat-first-item').value = '';
+      document.getElementById('new-cat-first-val').value = '';
+      document.getElementById('add-cat-modal').classList.remove('hidden');
+    }
+
+    function closeAddCategoryModal() {
+      document.getElementById('add-cat-modal').classList.add('hidden');
+    }
+
+    function confirmAddCategory() {
+      const active = getActiveMonth();
+      const name = document.getElementById('new-cat-name').value.trim();
+      const firstItem = document.getElementById('new-cat-first-item').value.trim();
+      const firstVal = Math.max(0, Number(document.getElementById('new-cat-first-val').value) || 0);
+
+      if (!name) {
+        showToast('Enter a category name');
+        return;
+      }
+
+      const color = PALETTE[active.categories.length % PALETTE.length];
+      const fields = firstItem
+        ? [{ key: 'item_' + Date.now(), label: firstItem, value: firstVal, min: 0, max: Math.max(150000, firstVal * 2), step: 250 }]
+        : [];
+
+      active.categories.push({
+        key: 'cat_' + Date.now(),
+        label: name,
+        color,
+        open: true,
+        fields
+      });
+
+      saveAppState();
+      renderAll();
+      closeAddCategoryModal();
+      showToast(`Created "${name}"`);
+    }
+
+    function deleteCategory(catKey) {
+      const active = getActiveMonth();
+      if (active.categories.length <= 1) return;
+      active.categories = active.categories.filter((c) => c.key !== catKey);
+      saveAppState();
+      renderAll();
+      showToast('Removed category');
+    }
+
+    // Add / Remove Savings & Investment Bars
+    function openAddAllocationModal() {
+      document.getElementById('alloc-label-input').value = '';
+      document.getElementById('alloc-value-input').value = '';
+      document.getElementById('alloc-max-input').value = '250000';
+      document.getElementById('add-alloc-modal').classList.remove('hidden');
+    }
+
+    function closeAddAllocationModal() {
+      document.getElementById('add-alloc-modal').classList.add('hidden');
+    }
+
+    function confirmAddAllocation() {
+      const active = getActiveMonth();
+      const group = document.getElementById('alloc-group-select').value;
+      const label = document.getElementById('alloc-label-input').value.trim();
+      const val = Math.max(0, Number(document.getElementById('alloc-value-input').value) || 0);
+      const maxVal = Math.max(1000, Number(document.getElementById('alloc-max-input').value) || 250000, val * 2);
+
+      if (!label) {
+        showToast('Enter a bar name');
+        return;
+      }
+
+      const color = group === 'savings' ? '#059669' : PALETTE[(active.allocations.length + 2) % PALETTE.length];
+      active.allocations.push({
+        key: 'alloc_' + Date.now(),
+        group,
+        label,
+        color,
+        value: val,
+        min: 0,
+        max: maxVal,
+        step: 250
+      });
+
+      saveAppState();
+      renderAll();
+      closeAddAllocationModal();
+      showToast(`Added "${label}" bar`);
+    }
+
+    function deleteAllocationBar(allocKey) {
+      const active = getActiveMonth();
+      active.allocations = active.allocations.filter((a) => a.key !== allocKey);
+      saveAppState();
+      renderAll();
+      showToast('Removed allocation bar');
+    }
+
+    // Add & Delete Months
+    function openAddMonthModal() {
+      const active = getActiveMonth();
+      document.getElementById('copy-source-month-name').textContent = formatMonthLabel(active.key, false);
+
+      // Suggest next chronological month
+      const keys = Object.keys(appState.months).sort();
+      const latest = keys[keys.length - 1];
+      let [y, m] = latest.split('-').map(Number);
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+      document.getElementById('new-month-select').value = String(m).padStart(2, '0');
+      const yearSelect = document.getElementById('new-year-select');
+      if ([...yearSelect.options].some((o) => o.value === String(y))) {
+        yearSelect.value = String(y);
+      }
+
+      document.getElementById('add-month-modal').classList.remove('hidden');
+    }
+
+    function closeAddMonthModal() {
+      document.getElementById('add-month-modal').classList.add('hidden');
+    }
+
+    function confirmAddMonth() {
+      const mm = document.getElementById('new-month-select').value;
+      const yyyy = document.getElementById('new-year-select').value;
+      const newKey = `${yyyy}-${mm}`;
+
+      if (appState.months[newKey]) {
+        appState.activeMonthKey = newKey;
+        saveAppState();
+        renderAll();
+        closeAddMonthModal();
+        showToast(`Switched to ${formatMonthLabel(newKey, false)}`);
+        return;
+      }
+
+      const mode = document.querySelector('input[name="month-init-mode"]:checked').value;
+      if (mode === 'copy') {
+        const cloned = JSON.parse(JSON.stringify(getActiveMonth()));
+        cloned.key = newKey;
+        appState.months[newKey] = cloned;
+      } else {
+        appState.months[newKey] = createDefaultMonthData(newKey);
+      }
+
+      appState.activeMonthKey = newKey;
+      saveAppState();
+      renderAll();
+      closeAddMonthModal();
+      showToast(`Created ${formatMonthLabel(newKey, true)}`);
+    }
+
+    function promptDeleteMonth(monthKey) {
+      const keys = Object.keys(appState.months);
+      if (keys.length <= 1) {
+        showToast('At least one month is required');
+        return;
+      }
+      openConfirmModal(
+        `Delete ${formatMonthLabel(monthKey, true)}?`,
+        `This will permanently remove all expense and investment records for ${formatMonthLabel(monthKey, true)}.`,
+        () => {
+          delete appState.months[monthKey];
+          if (appState.activeMonthKey === monthKey) {
+            appState.activeMonthKey = Object.keys(appState.months).sort()[0];
+          }
+          saveAppState();
+          renderAll();
+          closeConfirmModal();
+          showToast('Month deleted');
+        }
+      );
+    }
+
+    // Navigation Tabs
+    function switchTab(tabName) {
+      ['budget', 'invest', 'overview'].forEach((t) => {
+        const panel = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        const pill = document.getElementById(`pill-${t}`);
+        if (t === tabName) {
+          panel.classList.remove('hidden');
+          nav.classList.remove('text-subink');
+          nav.classList.add('text-gblue');
+          pill.classList.add('bg-gblue/12');
+        } else {
+          panel.classList.add('hidden');
+          nav.classList.add('text-subink');
+          nav.classList.remove('text-gblue');
+          pill.classList.remove('bg-gblue/12');
+        }
+      });
+    }
+
+    // =========================================================================
+    // 5. GOOGLE SHEETS CLIPBOARD EXPORT & JSON/CSV BACKUP
+    // =========================================================================
+    function buildExportRows(allMonths) {
+      const keys = allMonths ? Object.keys(appState.months).sort() : [appState.activeMonthKey];
+      const rows = [['Month', 'Section', 'Item / Bar', 'Amount (PKR)']];
+
+      keys.forEach((k) => {
+        const mData = appState.months[k];
+        const mLabel = formatMonthLabel(k, false);
+        const metrics = computeMonthMetrics(mData);
+
+        rows.push([mLabel, 'Income', 'Monthly Income', metrics.income]);
+        mData.categories.forEach((cat) => {
+          cat.fields.forEach((f) => {
+            rows.push([mLabel, cat.label, f.label, f.value]);
+          });
+        });
+        rows.push([mLabel, 'Summary', 'Total Expenses', metrics.totalExpenses]);
+        rows.push([mLabel, 'Summary', 'Available Surplus', metrics.surplus]);
+        mData.allocations.forEach((a) => {
+          rows.push([mLabel, a.group === 'savings' ? 'Savings Pool' : 'Investments', a.label, a.value]);
+        });
+        rows.push([mLabel, 'Summary', 'Unallocated Surplus', metrics.unallocated]);
+      });
+
+      return rows;
+    }
+
+    function copyForGoogleSheets(allMonths) {
+      const rows = buildExportRows(allMonths);
+      const tsv = rows.map((r) => r.join('\t')).join('\n');
+      const textarea = document.createElement('textarea');
+      textarea.value = tsv;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(allMonths ? 'All months copied! Paste in Google Sheets' : 'Month copied! Paste in Google Sheets');
+      } catch (e) {
+        showToast('Clipboard copy failed');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function downloadCSV() {
+      const rows = buildExportRows(true);
+      const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+      triggerFileDownload(csv, 'text/csv;charset=utf-8;', `Budget_PKR_All_Months_${new Date().toISOString().slice(0, 10)}.csv`);
+      showToast('CSV downloaded');
+    }
+
+    function downloadJSONBackup() {
+      const json = JSON.stringify(appState, null, 2);
+      triggerFileDownload(json, 'application/json', `Budget_PKR_Backup_${new Date().toISOString().slice(0, 10)}.json`);
+      showToast('Backup file saved');
+    }
+
+    function restoreJSONBackup(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.months && Object.keys(parsed.months).length > 0) {
+            appState = parsed;
+            saveAppState();
+            renderAll();
+            showToast('Backup restored successfully!');
+          } else {
+            showToast('Invalid backup file');
+          }
+        } catch (err) {
+          showToast('Could not read backup file');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function triggerFileDownload(content, mimeType, filename) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // Modals & Toast Helpers
+    function openInstallModal() {
+      document.getElementById('install-modal').classList.remove('hidden');
+    }
+    function closeInstallModal() {
+      document.getElementById('install-modal').classList.add('hidden');
+    }
+
+    function openConfirmModal(title, desc, onConfirm) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-desc').textContent = desc;
+      const btn = document.getElementById('confirm-modal-btn');
+      btn.onclick = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    function openResetModal() {
+      openConfirmModal(
+        'Reset All App Data?',
+        'This will clear all custom months and restore December 2026 to your default PKR 380,000 budget.',
+        () => {
+          appState = {
+            activeMonthKey: '2026-12',
+            months: { '2026-12': createDefaultMonthData('2026-12') }
+          };
+          saveAppState();
+          renderAll();
+          closeConfirmModal();
+          showToast('App reset to defaults');
+        }
+      );
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      toast.classList.remove('opacity-0', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    // Boot Application
+    renderAll();
+  </script>
+</body>
+</html>
